@@ -38,32 +38,40 @@ function App() {
   const [volume, setVolume] = useState(72)
   const [progress, setProgress] = useState(0)
   const ctxRef = useRef(null)
+  const masterRef = useRef(null)
   const timerRef = useRef(null)
   const nodesRef = useRef([])
 
   const durationFromTrack = (track) => Number(track.duration.split(':')[1])
 
-  const ensureCtx = async () => {
-    if (!ctxRef.current) ctxRef.current = new (window.AudioContext || window.webkitAudioContext)()
-    if (ctxRef.current.state === 'suspended') await ctxRef.current.resume()
+  const ensureCtx = () => {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext
+    if (!AudioCtx) return null
+    if (!ctxRef.current) {
+      ctxRef.current = new AudioCtx()
+      masterRef.current = ctxRef.current.createGain()
+      masterRef.current.gain.value = 1.8
+      masterRef.current.connect(ctxRef.current.destination)
+    }
+    if (ctxRef.current.state === 'suspended') ctxRef.current.resume()
     return ctxRef.current
   }
 
-  const oscillator = (ctx, dest, type, freq, endFreq, start, duration, gain = 0.2) => {
+  const oscillator = (ctx, type, freq, endFreq, start, duration, gain = 0.2) => {
     const osc = ctx.createOscillator()
     const amp = ctx.createGain()
     osc.type = type
     osc.frequency.setValueAtTime(freq, start)
-    if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, start + duration)
+    if (endFreq) osc.frequency.exponentialRampToValueAtTime(Math.max(endFreq, 1), start + duration)
     amp.gain.setValueAtTime(gain * volume / 100, start)
     amp.gain.exponentialRampToValueAtTime(0.001, start + duration)
-    osc.connect(amp).connect(dest)
+    osc.connect(amp).connect(masterRef.current)
     osc.start(start)
     osc.stop(start + duration)
     nodesRef.current.push(osc)
   }
 
-  const noise = (ctx, dest, start, duration, gain = 0.12, filterFreq = 400) => {
+  const noise = (ctx, start, duration, gain = 0.12, filterFreq = 400) => {
     const buffer = ctx.createBuffer(1, ctx.sampleRate * duration, ctx.sampleRate)
     const data = buffer.getChannelData(0)
     for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length)
@@ -74,45 +82,49 @@ function App() {
     const amp = ctx.createGain()
     amp.gain.setValueAtTime(gain * volume / 100, start)
     amp.gain.exponentialRampToValueAtTime(0.001, start + duration)
-    src.connect(filter).connect(amp).connect(dest)
+    src.connect(filter).connect(amp).connect(masterRef.current)
     src.start(start); src.stop(start + duration)
     nodesRef.current.push(src)
   }
 
-  const playSound = async (track) => {
-    const ctx = await ensureCtx()
-    const dest = ctx.createGain(); dest.gain.value = 1.25; dest.connect(ctx.destination)
-    const now = ctx.currentTime
-    nodesRef.current.forEach(n => { try { n.stop() } catch {} }); nodesRef.current = []
+  const stopNodes = () => {
+    nodesRef.current.forEach(n => { try { n.stop() } catch (_) {} })
+    nodesRef.current = []
+  }
+
+  const playSound = (track) => {
+    const ctx = ensureCtx()
+    if (!ctx) return
+    stopNodes()
+    const now = ctx.currentTime + 0.01
 
     if (track.scene === 'airhorn' || track.scene === 'party') {
-      for (const f of [185, 190, 277]) oscillator(ctx, dest, 'square', f, f * 0.96, now, 2.8, 0.09)
-      oscillator(ctx, dest, 'sawtooth', 170, 165, now, 3.1, 0.09)
+      for (const f of [185, 190, 277]) oscillator(ctx, 'square', f, f * 0.96, now, 2.8, 0.16)
+      oscillator(ctx, 'sawtooth', 170, 165, now, 3.1, 0.12)
     } else if (track.scene === 'train' || track.scene === 'ship' || track.scene === 'truck') {
       const f = track.scene === 'truck' ? 58 : track.scene === 'train' ? 95 : 75
-      oscillator(ctx, dest, 'sawtooth', f, f * 0.9, now, track.scene === 'ship' ? 5 : 3.5, 0.18)
-      oscillator(ctx, dest, 'square', f * 1.5, f * 1.35, now + 0.05, 3.2, 0.07)
-      noise(ctx, dest, now, 2.5, 0.08, 300)
+      oscillator(ctx, 'sawtooth', f, f * 0.9, now, track.scene === 'ship' ? 5 : 3.5, 0.28)
+      oscillator(ctx, 'square', f * 1.5, f * 1.35, now + 0.05, 3.2, 0.12)
+      noise(ctx, now, 2.5, 0.18, 300)
     } else if (track.scene === 'siren') {
-      for (let i = 0; i < 7; i++) oscillator(ctx, dest, 'sine', i % 2 ? 720 : 480, i % 2 ? 720 : 480, now + i * 0.75, 0.75, 0.16)
+      for (let i = 0; i < 7; i++) oscillator(ctx, 'sine', i % 2 ? 720 : 480, i % 2 ? 720 : 480, now + i * 0.75, 0.75, 0.26)
     } else if (track.scene === 'fart') {
-      noise(ctx, dest, now, 1.8, 0.2, 240)
-      oscillator(ctx, dest, 'sawtooth', 115, 48, now, 1.8, 0.13)
+      noise(ctx, now, 1.8, 0.32, 240)
+      oscillator(ctx, 'sawtooth', 115, 48, now, 1.8, 0.22)
     } else if (track.scene === 'burp') {
-      oscillator(ctx, dest, 'sine', 160, 55, now, 1.5, 0.22)
-      noise(ctx, dest, now, 1.2, 0.08, 180)
+      oscillator(ctx, 'sine', 160, 55, now, 1.5, 0.34)
+      noise(ctx, now, 1.2, 0.14, 180)
     }
   }
 
   const startTrack = (track) => {
+    ensureCtx()
     setSelected(track); setProgress(0); setPlaying(true); playSound(track)
   }
 
   const togglePlay = () => {
     if (playing) {
-      setPlaying(false)
-      nodesRef.current.forEach(n => { try { n.stop() } catch {} })
-      nodesRef.current = []
+      setPlaying(false); stopNodes()
     } else startTrack(selected)
   }
 
@@ -122,15 +134,14 @@ function App() {
     const duration = durationFromTrack(selected)
     timerRef.current = setInterval(() => {
       setProgress(p => {
-        if (p >= 100) {
-          setPlaying(false)
-          return 0
-        }
+        if (p >= 100) { setPlaying(false); stopNodes(); return 0 }
         return p + 100 / (duration * 10)
       })
     }, 100)
     return () => clearInterval(timerRef.current)
   }, [playing, selected])
+
+  useEffect(() => { if (masterRef.current) masterRef.current.gain.value = 1.8 * volume / 72 }, [volume])
 
   const filtered = category === 'All' ? tracks : tracks.filter(t => t.category === category)
   const elapsed = Math.round(durationFromTrack(selected) * progress / 100)
@@ -139,51 +150,12 @@ function App() {
     <main className="app">
       <header className="topbar">
         <div className="brand"><div className="brand-mark"><Icon type="MEGAPHONE" size={22}/></div><span>HORNBLASTER</span></div>
-        <nav>
-          {categories.map(cat => <button key={cat} className={category === cat ? 'active' : ''} onClick={() => setCategory(cat)}>{cat}</button>)}
-        </nav>
+        <nav>{categories.map(cat => <button key={cat} className={category === cat ? 'active' : ''} onClick={() => setCategory(cat)}>{cat}</button>)}</nav>
         <button className="upload"><span>＋</span> Upload</button>
       </header>
-
-      <section className="hero-panel">
-        <div className="hero-copy">
-          <p className="eyebrow">THE SOUND OF <em>GOOD TIMES</em></p>
-          <h1>MAKE SOME<br/><span>NOISE.</span></h1>
-        </div>
-        <div className="hero-art">
-          <div className="speed-lines"></div>
-          <div className="megaphone"><Icon type="MEGAPHONE" size={160}/></div>
-        </div>
-      </section>
-
-      <section className="library">
-        <div className="section-heading"><h2>{category === 'All' ? 'Popular Sounds' : category}</h2><span>{filtered.length} TRACKS</span></div>
-        <div className="track-grid">
-          {filtered.map(track => (
-            <article key={track.id} className={`track-card ${selected.id === track.id ? 'selected' : ''}`} style={{ '--card': track.color }} onClick={() => startTrack(track)}>
-              <div className="card-art">
-                <div className="card-icon"><Icon type={track.icon} size={54}/></div>
-                <button className="card-play" aria-label={`Play ${track.name}`} onClick={(e) => { e.stopPropagation(); selected.id === track.id && playing ? togglePlay() : startTrack(track) }}>
-                  <Icon type={selected.id === track.id && playing ? 'PAUSE' : 'PLAY'} size={26}/>
-                </button>
-              </div>
-              <div className="card-info"><div><h3>{track.name}</h3><p>{track.category} <b>•</b> {track.duration}</p></div></div>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      <footer className="player">
-        <button className="mini-art" style={{ background: selected.color }}><Icon type={selected.icon} size={38}/></button>
-        <div className="now-playing"><span>NOW PLAYING</span><strong>{selected.name}</strong></div>
-        <div className="controls">
-          <button aria-label="Previous" onClick={() => { const i = tracks.findIndex(t => t.id === selected.id); startTrack(tracks[(i - 1 + tracks.length) % tracks.length]) }}><Icon type="PREV" size={22}/></button>
-          <button className="main-play" aria-label={playing ? 'Pause' : 'Play'} onClick={togglePlay}><Icon type={playing ? 'PAUSE' : 'PLAY'} size={24}/></button>
-          <button aria-label="Next" onClick={() => { const i = tracks.findIndex(t => t.id === selected.id); startTrack(tracks[(i + 1) % tracks.length]) }}><Icon type="NEXT" size={22}/></button>
-        </div>
-        <div className="timeline"><span>0:{String(elapsed).padStart(2, '0')}</span><input aria-label="Track progress" type="range" min="0" max="100" value={progress} onChange={e => setProgress(Number(e.target.value))}/><span>{selected.duration}</span></div>
-        <div className="volume"><Icon type="SOUND" size={22}/><input aria-label="Volume" type="range" min="0" max="100" value={volume} onChange={e => setVolume(Number(e.target.value))}/></div>
-      </footer>
+      <section className="hero-panel"><div className="hero-copy"><p className="eyebrow">THE SOUND OF <em>GOOD TIMES</em></p><h1>MAKE SOME<br/><span>NOISE.</span></h1></div><div className="hero-art"><div className="speed-lines"></div><div className="megaphone"><Icon type="MEGAPHONE" size={160}/></div></div></section>
+      <section className="library"><div className="section-heading"><h2>{category === 'All' ? 'Popular Sounds' : category}</h2><span>{filtered.length} TRACKS</span></div><div className="track-grid">{filtered.map(track => <article key={track.id} className={`track-card ${selected.id === track.id ? 'selected' : ''}`} style={{ '--card': track.color }} onClick={() => startTrack(track)}><div className="card-art"><div className="card-icon"><Icon type={track.icon} size={54}/></div><button className="card-play" aria-label={`Play ${track.name}`} onClick={(e) => { e.stopPropagation(); selected.id === track.id && playing ? togglePlay() : startTrack(track) }}><Icon type={selected.id === track.id && playing ? 'PAUSE' : 'PLAY'} size={26}/></button></div><div className="card-info"><div><h3>{track.name}</h3><p>{track.category} <b>•</b> {track.duration}</p></div></div></article>)}</div></section>
+      <footer className="player"><button className="mini-art" style={{ background: selected.color }}><Icon type={selected.icon} size={38}/></button><div className="now-playing"><span>NOW PLAYING</span><strong>{selected.name}</strong></div><div className="controls"><button aria-label="Previous" onClick={() => { const i = tracks.findIndex(t => t.id === selected.id); startTrack(tracks[(i - 1 + tracks.length) % tracks.length]) }}><Icon type="PREV" size={22}/></button><button className="main-play" aria-label={playing ? 'Pause' : 'Play'} onClick={togglePlay}><Icon type={playing ? 'PAUSE' : 'PLAY'} size={24}/></button><button aria-label="Next" onClick={() => { const i = tracks.findIndex(t => t.id === selected.id); startTrack(tracks[(i + 1) % tracks.length]) }}><Icon type="NEXT" size={22}/></button></div><div className="timeline"><span>0:{String(elapsed).padStart(2, '0')}</span><input aria-label="Track progress" type="range" min="0" max="100" value={progress} onChange={e => setProgress(Number(e.target.value))}/><span>{selected.duration}</span></div><div className="volume"><Icon type="SOUND" size={22}/><input aria-label="Volume" type="range" min="0" max="100" value={volume} onChange={e => setVolume(Number(e.target.value))}/></div></footer>
     </main>
   )
 }
