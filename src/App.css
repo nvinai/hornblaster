@@ -42,6 +42,8 @@
 .timeline { display:grid; grid-template-columns:38px 1fr 38px; align-items:center; gap:8px; font-size:11px; font-weight:800; }
 .timeline input, .volume input { width:100%; accent-color:#171710; }
 .volume { display:grid; grid-template-columns:28px 1fr; align-items:center; gap:7px; }
+.loop-toggle { height:34px; border:2px solid #171710; border-radius:18px; background:#fff; font-size:10px; font-weight:900; letter-spacing:1px; box-shadow:2px 2px 0 #171710; }
+.loop-toggle.active { background:#f0ff54; }
 @media (max-width:900px) {
   .topbar { grid-template-columns:1fr auto; padding:0 18px; } .topbar nav { display:none; }
   .hero-panel { margin:16px 18px 20px; grid-template-columns:65% 35%; height:230px; } .hero-copy { padding:30px 24px; } .hero-copy h1 { font-size:52px; } .megaphone { width:150px; height:150px; right:12px; } .megaphone svg { width:120px; }

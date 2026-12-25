@@ -27,6 +27,7 @@ function App() {
   const [playing, setPlaying] = useState(false)
   const [volume, setVolume] = useState(72)
   const [progress, setProgress] = useState(0)
+  const [loop, setLoop] = useState(true)
   const audioRef = useRef(null)
 
   const durationFromTrack = (track) => Number(track.duration.split(':')[1])
@@ -41,6 +42,7 @@ function App() {
     const audio = audioRef.current || new Audio(track.src)
     audioRef.current = audio
     audio.src = track.src
+    audio.loop = true
     audio.volume = volume / 100
     audio.play().then(() => setPlaying(true)).catch(() => setPlaying(false))
   }
@@ -56,8 +58,11 @@ function App() {
   }
 
   useEffect(() => {
-    if (audioRef.current) audioRef.current.volume = volume / 100
-  }, [volume])
+    if (audioRef.current) {
+      audioRef.current.volume = volume / 100
+      audioRef.current.loop = loop
+    }
+  }, [volume, loop])
 
   useEffect(() => {
     if (!audioRef.current) return
@@ -80,7 +85,7 @@ function App() {
       </header>
       <section className="hero-panel"><div className="hero-copy"><p className="eyebrow">REAL <em>RECORDED</em> SOUNDS</p><h1>MAKE SOME<br/><span>NOISE.</span></h1></div><div className="hero-art"><div className="speed-lines"></div><div className="megaphone"><Icon type="MEGAPHONE" size={160}/></div></div></section>
       <section className="library"><div className="section-heading"><h2>{category === 'All' ? 'Licensed Sounds' : category}</h2><span>{filtered.length} TRACKS</span></div><div className="track-grid">{filtered.map(track => <article key={track.id} className={`track-card ${selected.id === track.id ? 'selected' : ''}`} style={{ '--card': track.color }} onClick={() => startTrack(track)}><div className="card-art"><div className="card-icon"><Icon type={track.icon} size={54}/></div><button className="card-play" aria-label={`Play ${track.name}`} onClick={(e) => { e.stopPropagation(); selected.id === track.id && playing ? togglePlay() : startTrack(track) }}><Icon type={selected.id === track.id && playing ? 'PAUSE' : 'PLAY'} size={26}/></button></div><div className="card-info"><div><h3>{track.name}</h3><p>{track.category} <b>•</b> {track.duration}</p></div></div></article>)}</div></section>
-      <footer className="player"><button className="mini-art" style={{ background: selected.color }}><Icon type={selected.icon} size={38}/></button><div className="now-playing"><span>NOW PLAYING</span><strong>{selected.name}</strong></div><div className="controls"><button aria-label="Previous" onClick={() => { const i = tracks.findIndex(t => t.id === selected.id); startTrack(tracks[(i - 1 + tracks.length) % tracks.length]) }}><Icon type="PREV" size={22}/></button><button className="main-play" aria-label={playing ? 'Pause' : 'Play'} onClick={togglePlay}><Icon type={playing ? 'PAUSE' : 'PLAY'} size={24}/></button><button aria-label="Next" onClick={() => { const i = tracks.findIndex(t => t.id === selected.id); startTrack(tracks[(i + 1) % tracks.length]) }}><Icon type="NEXT" size={22}/></button></div><div className="timeline"><span>0:00</span><input aria-label="Track progress" type="range" min="0" max="100" value={progress} onChange={e => { const v=Number(e.target.value); if(audioRef.current?.duration){audioRef.current.currentTime=audioRef.current.duration*v/100; setProgress(v)} }}/><span>{selected.duration}</span></div><div className="volume"><Icon type="SOUND" size={22}/><input aria-label="Volume" type="range" min="0" max="100" value={volume} onChange={e => setVolume(Number(e.target.value))}/></div></footer>
+      <footer className="player"><button className="mini-art" style={{ background: selected.color }}><Icon type={selected.icon} size={38}/></button><div className="now-playing"><span>NOW PLAYING</span><strong>{selected.name}</strong></div><div className="controls"><button aria-label="Previous" onClick={() => { const i = tracks.findIndex(t => t.id === selected.id); startTrack(tracks[(i - 1 + tracks.length) % tracks.length]) }}><Icon type="PREV" size={22}/></button><button className="main-play" aria-label={playing ? 'Pause' : 'Play'} onClick={togglePlay}><Icon type={playing ? 'PAUSE' : 'PLAY'} size={24}/></button><button aria-label="Next" onClick={() => { const i = tracks.findIndex(t => t.id === selected.id); startTrack(tracks[(i + 1) % tracks.length]) }}><Icon type="NEXT" size={22}/></button></div><button className={`loop-toggle ${loop ? 'active' : ''}`} aria-label="Toggle loop" aria-pressed={loop} onClick={() => setLoop(v => !v)}>LOOP</button><div className="timeline"><span>0:00</span><input aria-label="Track progress" type="range" min="0" max="100" value={progress} onChange={e => { const v=Number(e.target.value); if(audioRef.current?.duration){audioRef.current.currentTime=audioRef.current.duration*v/100; setProgress(v)} }}/><span>{selected.duration}</span></div><div className="volume"><Icon type="SOUND" size={22}/><input aria-label="Volume" type="range" min="0" max="100" value={volume} onChange={e => setVolume(Number(e.target.value))}/></div></footer>
     </main>
   )
 }
