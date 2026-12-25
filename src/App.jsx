@@ -42,47 +42,88 @@ function App() {
   const [loop, setLoop] = useState(true)
   const audioRef = useRef(null)
   const audioCacheRef = useRef(new Map())
+  const audioContextRef = useRef(null)
+  const bufferCacheRef = useRef(new Map())
+  const activeSourcesRef = useRef(new Set())
 
   const durationFromTrack = (track) => Number(track.duration.split(':')[1])
 
+  const ensureContext = () => {
+    if (!audioContextRef.current) {
+      const AudioContext = window.AudioContext || window.webkitAudioContext
+      if (!AudioContext) return null
+      audioContextRef.current = new AudioContext()
+    }
+    if (audioContextRef.current.state === 'suspended') audioContextRef.current.resume()
+    return audioContextRef.current
+  }
+
   useEffect(() => {
-    tracks.forEach(track => {
-      const audio = new Audio(track.src)
-      audio.preload = 'auto'
-      audio.loop = true
-      audio.load()
-      audioCacheRef.current.set(track.id, audio)
-    })
+    const preload = async () => {
+      const ctx = ensureContext()
+      if (!ctx) return
+      await Promise.all(tracks.map(async track => {
+        try {
+          const response = await fetch(track.src)
+          const encoded = await response.arrayBuffer()
+          const buffer = await ctx.decodeAudioData(encoded.slice(0))
+          bufferCacheRef.current.set(track.id, buffer)
+        } catch (_) {}
+      }))
+    }
+    preload()
+
+    return () => {
+      activeSourcesRef.current.forEach(source => { try { source.stop() } catch (_) {} })
+    }
   }, [])
+
+  const stopSources = () => {
+    activeSourcesRef.current.forEach(source => { try { source.stop() } catch (_) {} })
+    activeSourcesRef.current.clear()
+  }
 
   const startTrack = (track) => {
     setSelected(track)
     setProgress(0)
 
-    if (audioRef.current) audioRef.current.pause()
+    const ctx = ensureContext()
+    if (!ctx) return
 
-    const audio = audioCacheRef.current.get(track.id) || new Audio(track.src)
-    audioCacheRef.current.set(track.id, audio)
-    audioRef.current = audio
-    audio.loop = loop
-    audio.volume = volume / 100
-    audio.currentTime = 0
+    stopSources()
 
-    const playPromise = audio.play()
+    const startSource = () => {
+      const buffer = bufferCacheRef.current.get(track.id)
+      if (!buffer) {
+        const audio = audioCacheRef.current.get(track.id) || new Audio(track.src)
+        audioCacheRef.current.set(track.id, audio)
+        audioRef.current = audio
+        audio.loop = loop
+        audio.volume = volume / 100
+        audio.currentTime = 0
+        audio.play().catch(() => {})
+      } else {
+        const source = ctx.createBufferSource()
+        const gain = ctx.createGain()
+        source.buffer = buffer
+        source.loop = loop
+        gain.gain.value = volume / 100
+        source.connect(gain).connect(ctx.destination)
+        source.onended = () => activeSourcesRef.current.delete(source)
+        activeSourcesRef.current.add(source)
+        source.start(0)
+      }
+    }
+
+    startSource()
     setPlaying(true)
-    if (playPromise?.catch) playPromise.catch(() => setPlaying(false))
   }
 
   const togglePlay = () => {
-    if (!audioRef.current) return startTrack(selected)
-    if (playing) {
-      audioRef.current.pause()
-      setPlaying(false)
-    } else {
-      const playPromise = audioRef.current.play()
-      setPlaying(true)
-      if (playPromise?.catch) playPromise.catch(() => setPlaying(false))
-    }
+    if (!playing) return startTrack(selected)
+    stopSources()
+    if (audioRef.current) audioRef.current.pause()
+    setPlaying(false)
   }
 
   useEffect(() => {
@@ -93,14 +134,12 @@ function App() {
   }, [volume, loop])
 
   useEffect(() => {
-    if (!audioRef.current) return
-    const audio = audioRef.current
-    const onTime = () => setProgress(audio.duration ? audio.currentTime / audio.duration * 100 : 0)
-    const onEnd = () => { setPlaying(false); setProgress(0) }
-    audio.addEventListener('timeupdate', onTime)
-    audio.addEventListener('ended', onEnd)
-    return () => { audio.removeEventListener('timeupdate', onTime); audio.removeEventListener('ended', onEnd) }
-  }, [selected])
+    if (!playing) return
+    const interval = window.setInterval(() => {
+      setProgress(value => value >= 99.5 ? 0 : value + 1)
+    }, 100)
+    return () => window.clearInterval(interval)
+  }, [playing, selected])
 
   const filtered = category === 'All' ? tracks : tracks.filter(t => t.category === category)
 
