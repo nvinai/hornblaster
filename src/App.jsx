@@ -6,9 +6,21 @@ const tracks = [
   { id: 'blast', name: 'Airhorn Blast', category: 'Airhorn', duration: '0:04', color: '#ffb85c', icon: 'MEGAPHONE', src: '/sounds/Air-Horn-Sound-Effect-02.mp3' },
   { id: 'long', name: 'Long Airhorn', category: 'Airhorn', duration: '0:10', color: '#61c9ff', icon: 'MEGAPHONE', src: '/sounds/Air-Horn-Sound-Effect-Long.mp3' },
   { id: 'short', name: 'Short Airhorn', category: 'Airhorn', duration: '0:02', color: '#ff6868', icon: 'MEGAPHONE', src: '/sounds/Air-Horn-Sound-Effect-Short.mp3' },
+  { id: 'alarm1', name: 'Alarm Loop 01', category: 'Alarms', duration: '0:18', color: '#ff7d67', icon: 'SIREN', src: '/sounds/cc0/alarm_01.ogg' },
+  { id: 'alarm2', name: 'Alarm Loop 02', category: 'Alarms', duration: '0:11', color: '#ffb85c', icon: 'SIREN', src: '/sounds/cc0/alarm_02.ogg' },
+  { id: 'alarm3', name: 'Alarm Loop 03', category: 'Alarms', duration: '0:15', color: '#cda8ff', icon: 'SIREN', src: '/sounds/cc0/alarm_03.ogg' },
+  { id: 'ambient1', name: 'Ambient Drone', category: 'Ambient', duration: '0:20', color: '#7edbc1', icon: 'SOUND', src: '/sounds/cc0/ambient_01.ogg' },
+  { id: 'ambient2', name: 'Ambient Texture', category: 'Ambient', duration: '0:16', color: '#9bc8ff', icon: 'SOUND', src: '/sounds/cc0/ambient_02.ogg' },
+  { id: 'machine1', name: 'Machine Loop', category: 'Machines', duration: '0:12', color: '#ff9e62', icon: 'TRUCK', src: '/sounds/cc0/machine_01.ogg' },
+  { id: 'machine2', name: 'Motor Rhythm', category: 'Machines', duration: '0:08', color: '#d2b4ff', icon: 'TRUCK', src: '/sounds/cc0/machine_02.ogg' },
+  { id: 'rain', name: 'Rain Loop', category: 'Nature', duration: '0:25', color: '#73bde8', icon: 'SOUND', src: '/sounds/cc0/rain.ogg' },
+  { id: 'rolling', name: 'Rolling Loop', category: 'Machines', duration: '0:10', color: '#b8a28a', icon: 'TRUCK', src: '/sounds/cc0/rolling.ogg' },
+  { id: 'saw', name: 'Saw Loop', category: 'Machines', duration: '0:14', color: '#f0ff54', icon: 'TRUCK', src: '/sounds/cc0/saw.ogg' },
+  { id: 'boiling', name: 'Water Boiling', category: 'Nature', duration: '0:22', color: '#86d7ce', icon: 'POOF', src: '/sounds/cc0/water_boiling.ogg' },
+  { id: 'flowing', name: 'Water Flowing', category: 'Nature', duration: '0:12', color: '#79cbe8', icon: 'POOF', src: '/sounds/cc0/water_flowing.ogg' },
 ]
 
-const categories = ['All', 'Airhorn']
+const categories = ['All', 'Airhorn', 'Alarms', 'Ambient', 'Machines', 'Nature']
 
 function Icon({ type, size = 34 }) {
   const common = { width: size, height: size, viewBox: '0 0 48 48', fill: 'none', stroke: 'currentColor', strokeWidth: 2.5, strokeLinecap: 'round', strokeLinejoin: 'round' }
