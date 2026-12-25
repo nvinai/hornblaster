@@ -41,22 +41,36 @@ function App() {
   const [progress, setProgress] = useState(0)
   const [loop, setLoop] = useState(true)
   const audioRef = useRef(null)
+  const audioCacheRef = useRef(new Map())
 
   const durationFromTrack = (track) => Number(track.duration.split(':')[1])
+
+  useEffect(() => {
+    tracks.forEach(track => {
+      const audio = new Audio(track.src)
+      audio.preload = 'auto'
+      audio.loop = true
+      audio.load()
+      audioCacheRef.current.set(track.id, audio)
+    })
+  }, [])
 
   const startTrack = (track) => {
     setSelected(track)
     setProgress(0)
-    if (audioRef.current) {
-      audioRef.current.pause()
-      audioRef.current.currentTime = 0
-    }
-    const audio = audioRef.current || new Audio(track.src)
+
+    if (audioRef.current) audioRef.current.pause()
+
+    const audio = audioCacheRef.current.get(track.id) || new Audio(track.src)
+    audioCacheRef.current.set(track.id, audio)
     audioRef.current = audio
-    audio.src = track.src
-    audio.loop = true
+    audio.loop = loop
     audio.volume = volume / 100
-    audio.play().then(() => setPlaying(true)).catch(() => setPlaying(false))
+    audio.currentTime = 0
+
+    const playPromise = audio.play()
+    setPlaying(true)
+    if (playPromise?.catch) playPromise.catch(() => setPlaying(false))
   }
 
   const togglePlay = () => {
@@ -65,7 +79,9 @@ function App() {
       audioRef.current.pause()
       setPlaying(false)
     } else {
-      audioRef.current.play().then(() => setPlaying(true)).catch(() => setPlaying(false))
+      const playPromise = audioRef.current.play()
+      setPlaying(true)
+      if (playPromise?.catch) playPromise.catch(() => setPlaying(false))
     }
   }
 
