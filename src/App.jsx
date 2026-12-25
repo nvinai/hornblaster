@@ -43,9 +43,9 @@ function App() {
 
   const durationFromTrack = (track) => Number(track.duration.split(':')[1])
 
-  const ensureCtx = () => {
+  const ensureCtx = async () => {
     if (!ctxRef.current) ctxRef.current = new (window.AudioContext || window.webkitAudioContext)()
-    if (ctxRef.current.state === 'suspended') ctxRef.current.resume()
+    if (ctxRef.current.state === 'suspended') await ctxRef.current.resume()
     return ctxRef.current
   }
 
@@ -79,9 +79,9 @@ function App() {
     nodesRef.current.push(src)
   }
 
-  const playSound = (track) => {
-    const ctx = ensureCtx()
-    const dest = ctx.createGain(); dest.gain.value = 0.8; dest.connect(ctx.destination)
+  const playSound = async (track) => {
+    const ctx = await ensureCtx()
+    const dest = ctx.createGain(); dest.gain.value = 1.25; dest.connect(ctx.destination)
     const now = ctx.currentTime
     nodesRef.current.forEach(n => { try { n.stop() } catch {} }); nodesRef.current = []
 
